@@ -141,3 +141,20 @@ test("spec caps cannot be relaxed by options", async () => {
     /notional/,
   );
 });
+test("significant digit tick rounding and tolerance agree", () => {
+  const t = {
+    ...target,
+    levels: [level("1234.588")],
+    tolerance: { priceTicks: 1 },
+  };
+  const rules = { ...data, tickSize: "0.0001", significantDigits: 5 };
+  assert.deepEqual(generateLadder(t, rules), [level("1234.5", "0.099")]);
+  assert.equal(diff(t, rules, [order("a", "1234.6")])[0].action, "keep");
+});
+test("duplicate targets and fixtures fail closed", async () => {
+  assert.throws(() => parseSpec({ targets: [target, target] }), /Duplicate/);
+  await assert.rejects(
+    plan(spec, { markets: [...offline.markets, ...offline.markets] }),
+    /Duplicate/,
+  );
+});

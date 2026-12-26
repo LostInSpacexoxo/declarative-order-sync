@@ -138,6 +138,14 @@ export function step(places: number | string) {
 export function notional(order: Order, data: MarketData) {
   return new D(order.price).mul(order.size).mul(data.multiplier ?? 1);
 }
+// Hyperliquid permits integer prices at any magnitude and limits fractional prices by significant digits.
+export function priceStep(data: MarketData, price: Decimal) {
+  if (!data.significantDigits) return new D(data.tickSize);
+  return D.max(
+    data.tickSize,
+    D.min(1, step(data.significantDigits - 1 - price.e)),
+  );
+}
 export function generateLadder(input: Target, marketData: MarketData): Order[] {
   const t = targetSchema.parse(input),
     data = rules.strip().parse(marketData);
@@ -149,9 +157,7 @@ export function generateLadder(input: Target, marketData: MarketData): Order[] {
         : new D(data.mid)
             .mul(new D(10000).add(new D(l.bps).mul(buy ? -1 : 1)))
             .div(10000);
-    let tick = new D(data.tickSize);
-    if (data.significantDigits)
-      tick = D.max(tick, D.min(1, step(data.significantDigits - 1 - raw.e)));
+    const tick = priceStep(data, raw);
     const price = raw
       .toNearest(tick, buy ? D.ROUND_FLOOR : D.ROUND_CEIL)
       .toFixed();

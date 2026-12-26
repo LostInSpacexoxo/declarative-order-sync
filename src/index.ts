@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isDeepStrictEqual } from "node:util";
 import {
   D,
   check,
@@ -130,9 +131,7 @@ async function execute(batches: Batch[]) {
       );
       check(
         remaining.length === expected.size &&
-          remaining.every(
-            (o) => JSON.stringify(o) === JSON.stringify(expected.get(o.id)),
-          ),
+          remaining.every((o) => isDeepStrictEqual(o, expected.get(o.id))),
         "Orders changed or cancellation pending. Re-plan before retrying.",
       );
     }
@@ -179,7 +178,13 @@ async function reconcile(
     defaults.maxOpenOrders,
     limits.maxOpenOrders,
   );
+  if (live) for (const target of spec.targets) creds(target, true);
   const snapshots = options.markets?.map((s) => marketSchema.parse(s));
+  if (snapshots)
+    check(
+      new Set(snapshots.map(key)).size === snapshots.length,
+      "Duplicate market fixture",
+    );
   const orders = z.array(openSchema).parse(options.openOrders ?? []);
   const batches: Batch[] = [];
   let total = new D(0);

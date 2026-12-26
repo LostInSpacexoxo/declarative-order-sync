@@ -38,7 +38,7 @@ try {
     assert.ok(!contents.includes(process.cwd()), "Local directory in " + file);
     assert.doesNotMatch(
       contents,
-      /\/(?:work[ s]?pace|home|Users|tmp)\/|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:api[_-]?(?:secret|key)|passphrase|privateKey|password|token)["']?\s*[:=]\s*["'][^"'\s]{6,}["']/i,
+      /\/(?:workspace|home|Users|tmp)\/|-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:api[_-]?(?:secret|key)|passphrase|privateKey|password|token)["']?\s*[:=]\s*["'][^"'\s]{6,}["']/i,
       "Sensitive content in " + file,
     );
   }

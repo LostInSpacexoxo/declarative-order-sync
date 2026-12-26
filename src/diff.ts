@@ -8,6 +8,7 @@ import {
   instrument,
   key,
   openSchema,
+  priceStep,
   targetSchema,
   type Instrument,
   type MarketData,
@@ -95,7 +96,7 @@ export function diff(
         within(
           o.price,
           d.price,
-          data.tickSize,
+          priceStep(data, new D(d.price)).toFixed(),
           tol?.priceTicks,
           tol?.priceBps,
         ) &&

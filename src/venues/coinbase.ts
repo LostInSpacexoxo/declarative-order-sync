@@ -41,7 +41,12 @@ export function coinbase(i: Instrument, c: Credentials): Venue {
       });
       check(page.has_next === false, "Open order page may be incomplete");
       return page.orders.map((o) => {
-        check(o.product_id === product_id);
+        check(
+          o.product_id === product_id &&
+            (i.market === "spot"
+              ? o.product_type === "SPOT"
+              : o.product_type === "FUTURE"),
+        );
         const limit = o.order_configuration.limit_limit_gtc;
         check(limit || !owned(i, o.client_order_id));
         return row(

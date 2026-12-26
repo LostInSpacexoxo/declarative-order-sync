@@ -47,7 +47,7 @@ export function hyperliquid(i: Instrument, c: Credentials): Venue {
     },
     async open() {
       if (asset === undefined) await metadata();
-      return (await client.getOpenOrders())
+      return (await client.getFrontendOpenOrders())
         .filter((o) => o.coin === coin)
         .map((o) =>
           row(
