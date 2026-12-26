@@ -1,6 +1,13 @@
 import { RestClient } from "@siebly/hyperliquid-api";
 import { check, market, step, type Instrument } from "../model.js";
-import { row, usd, numeric, type Venue, type Credentials } from "./common.js";
+import {
+  row,
+  usd,
+  numeric,
+  type Placement,
+  type Venue,
+  type Credentials,
+} from "./common.js";
 
 export function hyperliquid(i: Instrument, c: Credentials): Venue {
   const coin = i.symbol,
@@ -53,34 +60,45 @@ export function hyperliquid(i: Instrument, c: Credentials): Venue {
           ),
         );
     },
-    async place(o, id) {
-      check(asset !== undefined);
-      const r = await client.submitOrder({
-        orders: [
-          {
-            a: asset,
-            b: o.side === "buy",
-            c: id,
-            p: o.price,
-            r: false,
-            s: o.size,
-            t: { limit: { tif: "Gtc" } },
-          },
-        ],
-      });
-      check(r.status === "ok");
-      const status = r.response.data.statuses[0];
-      check(
-        typeof status === "object" &&
-          ("resting" in status || "filled" in status),
-      );
-    },
-    async cancel(o) {
-      check(asset !== undefined);
-      const r = await client.cancelOrders({
-        cancels: [{ a: asset, o: numeric(o.id) }],
-      });
-      check(r.status === "ok" && r.response.data.statuses[0] === "success");
-    },
+    place: (order, id) => placeMany([{ order, id }]),
+    placeMany,
+    cancel: (o) => cancelMany([o]),
+    cancelMany,
   };
+  async function placeMany(items: Placement[]) {
+    const a = asset;
+    check(a !== undefined);
+    const r = await client.submitOrder({
+      orders: items.map(({ order: o, id }) => ({
+        a,
+        b: o.side === "buy",
+        c: id,
+        p: o.price,
+        r: false,
+        s: o.size,
+        t: { limit: { tif: "Gtc" } },
+      })),
+    });
+    check(
+      r.status === "ok" &&
+        r.response.data.statuses.length === items.length &&
+        r.response.data.statuses.every(
+          (status) =>
+            typeof status === "object" &&
+            ("resting" in status || "filled" in status),
+        ),
+    );
+  }
+  async function cancelMany(items: { id: string }[]) {
+    const a = asset;
+    check(a !== undefined);
+    const r = await client.cancelOrders({
+      cancels: items.map((o) => ({ a, o: numeric(o.id) })),
+    });
+    check(
+      r.status === "ok" &&
+        r.response.data.statuses.length === items.length &&
+        r.response.data.statuses.every((s) => s === "success"),
+    );
+  }
 }

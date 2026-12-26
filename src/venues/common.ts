@@ -7,9 +7,12 @@ import {
   type OpenOrder,
   type Order,
 } from "../model.js";
+export type Placement = { order: Order; id: string };
 export interface Venue {
   market(): Promise<MarketData>;
   open(): Promise<OpenOrder[]>;
+  placeMany?(items: Placement[]): Promise<void>;
+  cancelMany?(items: OpenOrder[]): Promise<void>;
   place(order: Order, id: string): Promise<void>;
   cancel(order: OpenOrder): Promise<void>;
 }

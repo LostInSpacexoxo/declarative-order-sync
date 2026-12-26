@@ -1,6 +1,13 @@
 import { RestClient } from "okx-api";
 import { check, market, type Instrument } from "../model.js";
-import { row, usd, complete, type Venue, type Credentials } from "./common.js";
+import {
+  row,
+  usd,
+  complete,
+  type Placement,
+  type Venue,
+  type Credentials,
+} from "./common.js";
 export function okx(i: Instrument, c: Credentials): Venue {
   const instId = i.symbol,
     spot = i.market === "spot";
@@ -43,21 +50,43 @@ export function okx(i: Instrument, c: Credentials): Venue {
         return row(i, o.ordId, o.clOrdId, o.side, o.px, o.sz, o.accFillSz);
       });
     },
-    async place(o, id) {
-      const [r] = await client.submitOrder({
-        instId,
-        tdMode: spot ? "cash" : "cross",
-        side: o.side,
-        ordType: "limit",
-        sz: o.size,
-        px: o.price,
-        clOrdId: id,
-      });
-      check(r.sCode === "0" && r.ordId);
-    },
-    async cancel(o) {
-      const [r] = await client.cancelOrder({ instId, ordId: o.id });
-      check(r.sCode === "0" && r.ordId);
-    },
+    place: (order, id) => placeMany([{ order, id }]),
+    placeMany,
+    cancel: (o) => cancelMany([o]),
+    cancelMany,
   };
+
+  async function placeMany(items: Placement[]) {
+    const params = items.map(
+      ({ order: o, id }) =>
+        ({
+          instId,
+          tdMode: spot ? "cash" : "cross",
+          side: o.side,
+          ordType: "limit",
+          sz: o.size,
+          px: o.price,
+          clOrdId: id,
+        }) as const,
+    );
+    const results =
+      items.length === 1
+        ? await client.submitOrder(params[0])
+        : await client.submitMultipleOrders(params);
+    check(
+      results.length === items.length &&
+        results.every((r) => r.sCode === "0" && r.ordId),
+    );
+  }
+  async function cancelMany(items: { id: string }[]) {
+    const params = items.map((o) => ({ instId, ordId: o.id }));
+    const results =
+      items.length === 1
+        ? await client.cancelOrder(params[0])
+        : await client.cancelMultipleOrders(params);
+    check(
+      results.length === items.length &&
+        results.every((r) => r.sCode === "0" && r.ordId),
+    );
+  }
 }

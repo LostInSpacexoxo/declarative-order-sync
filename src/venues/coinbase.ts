@@ -70,10 +70,13 @@ export function coinbase(i: Instrument, c: Credentials): Venue {
       });
       check(r.success);
     },
-    async cancel(o) {
-      check(
-        (await client.cancelOrders({ order_ids: [o.id] })).results[0].success,
-      );
-    },
+    cancel: (o) => cancelMany([o]),
+    cancelMany,
   };
+  async function cancelMany(items: { id: string }[]) {
+    const { results } = await client.cancelOrders({
+      order_ids: items.map((o) => o.id),
+    });
+    check(results.length === items.length && results.every((r) => r.success));
+  }
 }

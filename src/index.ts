@@ -91,21 +91,33 @@ export async function fetchMarket(input: Instrument) {
 }
 
 type Batch = { i: Instrument; client: Venue; actions: Action[] };
+// Limit native batches to 20 and serialize single-order SDK calls.
+async function send<T>(
+  items: T[],
+  one: (item: T) => Promise<void>,
+  many?: (items: T[]) => Promise<void>,
+) {
+  for (let pos = 0; pos < items.length;) {
+    const chunk = items.slice(pos, pos + (many ? 20 : 1));
+    if (many && chunk.length > 1) await many(chunk);
+    else await one(chunk[0]);
+    pos += chunk.length;
+  }
+}
 async function execute(batches: Batch[]) {
   for (const { i, client, actions } of batches) {
-    const removals = actions.filter(
-      (a) => a.action === "cancel" || a.action === "replace",
+    const removals = actions.flatMap((a) =>
+      a.action === "cancel" || a.action === "replace" ? [a.current] : [],
     );
-    for (const a of removals) {
-      if (!("current" in a)) throw new InputError("Missing order");
-      const o = a.current;
+    for (const o of removals)
       check(
         key(i) === key(o) && owned(i, o.clientId),
         "Ownership check failed",
       );
-      await safe(i, "cancellation", () => client.cancel(o));
-    }
     if (removals.length) {
+      await safe(i, "cancellation", () =>
+        send(removals, client.cancel, client.cancelMany),
+      );
       const remaining = await safe(i, "cancellation verification", () =>
         client.open(),
       );
@@ -126,10 +138,14 @@ async function execute(batches: Batch[]) {
     }
   }
   for (const { i, client, actions } of batches) {
-    for (const a of actions) {
-      if (a.action === "place" || a.action === "replace")
-        await safe(i, "placement", () => client.place(a.desired, clientId(i)));
-    }
+    const adds = actions.flatMap((a) =>
+      a.action === "place" || a.action === "replace"
+        ? [{ order: a.desired, id: clientId(i) }]
+        : [],
+    );
+    await safe(i, "placement", () =>
+      send(adds, ({ order, id }) => client.place(order, id), client.placeMany),
+    );
   }
 }
 function validateOptions(options: SyncOptions) {
