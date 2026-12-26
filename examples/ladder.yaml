@@ -1,0 +1,15 @@
+limits:
+  maxOrderNotionalUsd: 200
+  maxNotionalUsd: 400
+  maxOpenOrders: 5
+targets:
+  - exchange: bybit
+    market: spot
+    symbol: BTCUSDT
+    tolerance:
+      priceTicks: 1
+      sizeBps: 5
+    levels:
+      - { side: buy, bps: 10, size: "0.001" }
+      - { side: sell, bps: 10, size: "0.001" }
+      - { side: buy, price: "98000", size: "0.001" }

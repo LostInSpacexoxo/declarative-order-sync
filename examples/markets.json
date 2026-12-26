@@ -1,0 +1,11 @@
+[
+  {
+    "exchange": "bybit",
+    "market": "spot",
+    "symbol": "BTCUSDT",
+    "mid": "100000",
+    "tickSize": "0.1",
+    "lotSize": "0.00001",
+    "minNotional": "5"
+  }
+]
